@@ -71,19 +71,18 @@ Do not rely on a globally installed Wrangler or media tool.
 | `mise exec -- npm run test:browser:install` | One-time download of Playwright's Chromium, Firefox and WebKit |
 | `mise run test:browser` | Run the browser tests against the synthetic demo (not part of `check`) |
 | `mise exec -- npm run db:migrate` | Apply migrations to local D1; may ask for confirmation |
-| `mise exec -- npm test` | Worker-runtime integration tests and Node CLI tests |
-| `mise exec -- npm run typecheck` | Strict Worker and separate Node CLI TypeScript checks |
+| `mise exec -- npm test` | Worker-runtime integration tests and Node rendering/script tests |
+| `mise exec -- npm run typecheck` | Strict Worker, Node scripts and Playwright TypeScript checks |
 | `mise exec -- npm run types:generate` | Regenerate committed runtime/binding types after config changes |
 | `mise exec -- npm run types:check` | Fail if generated types are stale |
 | `mise exec -- npm run lint` | Biome source lint |
 | `mise exec -- npm run format` | Format supported source/config files |
 | `mise exec -- npm run format:check` | Check formatting without writes |
 | `mise exec -- npm run build` | Wrangler bundle/static-assets dry run; **does not deploy** |
-| `mise exec -- npm run doctor` | Execute ExifTool, FFmpeg and FFprobe version probes |
-| `mise exec -- npm run cli -- --help` | Publisher CLI usage |
+| `mise exec -- npm run doctor` | Execute ExifTool, FFmpeg and FFprobe version probes (`topbins doctor`) |
+| `mise exec -- uv run --directory publisher topbins --help` | Publisher CLI usage (see [publisher/README.md](publisher/README.md)) |
 | `mise run check` | Generated types, typechecking, lint, format, tests, dry-run build, plus `check:publisher` |
 | `mise run check:publisher` | Python publisher only: ruff lint/format, `ty` type check, pytest |
-| `mise exec -- uv run --directory publisher topbins --help` | Python publisher CLI (replacing `cli/`; see [publisher/README.md](publisher/README.md)) |
 
 `doctor` exits nonzero for missing, broken or timed-out tools with a mise recovery
 instruction. It is a tool-execution check, not a media compatibility or
@@ -122,17 +121,18 @@ report on failure.
 
 ## Import and preview a match locally
 
-Follow [the publishing CLI guide](docs/publishing-cli.md) for the JSON manifest,
+Follow [the publishing CLI guide](docs/publishing-cli.md) for the TOML manifest,
 credential setup, metadata/profile policy, and retry/replacement behavior:
 
 ```sh
-mise exec -- npm run cli -- import ./exports --manifest ./match.json --endpoint http://127.0.0.1:8787
+mise exec -- uv run --directory publisher topbins import ./exports --endpoint http://127.0.0.1:8787
 ```
 
 This command assumes **you have created `exports/`, exported media into it, and
-written `match.json`**. These example input paths are not supplied by the
-repository; use the demo above for a no-preparation trial. Both default input
-paths are ignored by Git to help keep private media and local manifests out.
+written `exports/match.toml`**. These example inputs are not supplied by the
+repository; use the demo above for a no-preparation trial. `exports/` and a
+top-level `match.toml` are ignored by Git to help keep private media and local
+manifests out.
 
 The first import creates a draft. Open the returned `/preview/...` URL and use
 username `publisher` with your local publisher token as the password.
@@ -153,22 +153,23 @@ accepts loopback HTTP, or HTTPS with a Cloudflare Access service token (see
   downloads work without JavaScript; the viewer adds modal, touch, keyboard, and
   individual-link behavior. Clips use native controls and never load in the grid.
   No additional frontend framework or build tool.
-- `publisher/`: the Python 3.15 publishing CLI (standard library only), being
-  ported from `cli/` with identical API requests and state files. It reads TOML
-  manifests. See [publisher/README.md](publisher/README.md).
-- `cli/`: Node 24 native TypeScript entry point, isolated from Worker types.
-  ExifTool sanitizes temporary copies without modifying source exports.
-  FFprobe validates video, FFmpeg stream-copies MP4s for fast start and extracts
-  a poster without transcoding the clip. `cli/demo.ts` supplies synthetic inputs
-  and an isolated local environment.
+- `publisher/`: the `topbins` publishing CLI, Python 3.15 with the standard
+  library only, reading TOML manifests. ExifTool sanitizes temporary copies
+  without modifying source exports. FFprobe validates video, FFmpeg
+  stream-copies MP4s for fast start and extracts a poster without transcoding
+  the clip. Ruff, `ty` and pytest check it (`mise run check:publisher`); its
+  tests execute the pinned media tools on synthetic JPEGs and MP4s and verify
+  pixel and packet equality, metadata removal, private keyword retention,
+  profile handling, stable IDs, retry, and replacement. See
+  [publisher/README.md](publisher/README.md).
+- `scripts/`: Node 24 TypeScript helpers, isolated from Worker types.
+  `scripts/demo.ts` generates synthetic inputs, starts an isolated local Worker,
+  and imports with `topbins`.
 - `migrations/`: D1 migrations; team → season → match catalog and separate
   publisher-only metadata tables.
 - `test/`: Vitest using Cloudflare's current `@cloudflare/vitest-plugin` in
-  workerd, plus Node-based CLI and rendering tests. Synthetic JPEG tests execute
-  the pinned media tools and verify pixel equality, metadata removal, private
-  keyword retention, profile handling, stable IDs, retry, and replacement.
-  Video tests verify packet equality, audio retention, metadata removal, rotation,
-  poster extraction, range/conditional responses, and visibility.
+  workerd, plus Node-based rendering and preview-script tests. Worker tests
+  cover range/conditional video responses and visibility.
   The intentionally truncated-upload case can produce a local R2 emulator
   "Network connection lost" diagnostic; it asserts a 400 response and staging
   cleanup. Investigate that diagnostic if it occurs outside this negative test.

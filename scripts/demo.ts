@@ -3,13 +3,12 @@ import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { importFolder } from "./import.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, ".wrangler", "demo");
 const exportsDir = join(dir, "exports");
 const configPath = join(dir, "wrangler.json");
-const manifestPath = join(dir, "match.json");
+const manifestPath = join(dir, "match.toml");
 const port = 8790;
 const origin = `http://127.0.0.1:${port}`;
 // Intentionally non-secret: this environment contains generated demo media only,
@@ -30,6 +29,42 @@ function command(tool: string, args: string[]) {
     throw new Error(
       `${tool} failed: ${result.stderr || "run mise exec -- npm run doctor"}`,
     );
+}
+// Publish with the Python CLI, as a user would. Asynchronous so the Wrangler
+// output pipes keep draining while the import runs.
+function publish() {
+  const importer = spawn(
+    "uv",
+    [
+      "run",
+      "--locked",
+      "--quiet",
+      "--directory",
+      join(root, "publisher"),
+      "topbins",
+      "import",
+      exportsDir,
+      "--manifest",
+      manifestPath,
+      "--endpoint",
+      origin,
+      "--publish",
+      "--replace",
+    ],
+    {
+      cwd: root,
+      stdio: ["ignore", "inherit", "inherit"],
+      env: { ...process.env, TOPBINS_PUBLISH_TOKEN: demoToken },
+    },
+  );
+  return new Promise<void>((resolve, reject) => {
+    importer.once("error", reject);
+    importer.once("exit", (code, signal) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`Demo import failed (${signal ?? code}).`)),
+    );
+  });
 }
 await mkdir(dir, { recursive: true, mode: 0o700 });
 const lockPath = join(dir, "run.lock");
@@ -141,24 +176,32 @@ try {
   ]);
   await writeFile(
     manifestPath,
-    JSON.stringify(
-      {
-        id: "demo-match",
-        team: { id: "demo-team", title: "Demo team" },
-        season: { id: "fall-2026", title: "Fall 2026" },
-        title: "A match at the touchline",
-        date: "2026-10-10",
-        visibility: "public",
-        defaults: { credit: "Demo photographer" },
-        files: [
-          { file: "0001.jpg" },
-          { file: "0002.jpg" },
-          { file: "0003.mp4", posterTime: 0.5 },
-        ],
-      },
-      null,
-      2,
-    ),
+    `id = "demo-match"
+title = "A match at the touchline"
+date = 2026-10-10
+visibility = "public"
+
+[team]
+id = "demo-team"
+title = "Demo team"
+
+[season]
+id = "fall-2026"
+title = "Fall 2026"
+
+[defaults]
+credit = "Demo photographer"
+
+[[files]]
+file = "0001.jpg"
+
+[[files]]
+file = "0002.jpg"
+
+[[files]]
+file = "0003.mp4"
+poster_time = 0.5
+`,
   );
   const local = JSON.parse(
     await readFile(join(root, "wrangler.jsonc"), "utf8"),
@@ -235,7 +278,6 @@ try {
   server.stderr.on("data", (data) => {
     output += data.toString();
   });
-  const previous = process.env.TOPBINS_PUBLISH_TOKEN;
   try {
     let ready = false;
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -255,8 +297,7 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     if (!ready) throw new Error(`Demo server did not start:\n${output}`);
-    process.env.TOPBINS_PUBLISH_TOKEN = demoToken;
-    await importFolder(exportsDir, manifestPath, origin, true, true);
+    await publish();
     const result = await fetch(`${origin}/api/albums/demo-match`);
     const album = (await result.json()) as {
       album: {
@@ -304,8 +345,6 @@ try {
       });
     }
   } finally {
-    if (previous === undefined) delete process.env.TOPBINS_PUBLISH_TOKEN;
-    else process.env.TOPBINS_PUBLISH_TOKEN = previous;
     server.kill("SIGTERM");
     await new Promise<void>((resolve) => {
       if (server.exitCode !== null) return resolve();

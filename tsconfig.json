@@ -12,11 +12,5 @@
     "noUncheckedIndexedAccess": true
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "worker-configuration.d.ts"],
-  "exclude": [
-    "test/cli.test.ts",
-    "test/credentials.test.ts",
-    "test/preview.test.ts",
-    "test/provenance.test.ts",
-    "test/video.test.ts"
-  ]
+  "exclude": ["test/preview.test.ts"]
 }

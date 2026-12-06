@@ -14,7 +14,7 @@
   Tests should use synthetic, non-identifying fixtures.
 - Regenerate `worker-configuration.d.ts` with `npm run types:generate` after
   Wrangler config changes. Add forward-only D1 migrations; never edit an applied
-  migration. Keep Node CLI code and Worker code in their separate type environments.
+  migration. Keep Node scripts and Worker code in their separate type environments.
 - Changes to tooling should keep local and CI commands aligned.
 - Landing is automatic for finished changes: follow
   `.agents/skills/land/SKILL.md` to push a branch, open a PR, handle failing

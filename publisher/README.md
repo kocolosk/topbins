@@ -3,9 +3,11 @@
 The `topbins` command imports a folder of exported match photos (JPEG) and short
 videos (MP4) into a topbins gallery. It removes private metadata (GPS, keywords,
 serial numbers), prepares videos for fast start without re-encoding them, and
-uploads through the publisher API. It replaces the Node CLI in `../cli/`: both
-send the same requests and use the same `.topbins-state.json`, so folders that
-were already imported keep their media identities.
+uploads through the publisher API. It replaced an earlier Node CLI and keeps its
+`.topbins-state.json` format, so folders that were already imported keep their
+media identities. Manifests are now TOML (`match.toml`); convert an old
+`match.json` by hand, renaming `usageTerms`, `rightsUrl` and `posterTime` to
+`usage_terms`, `rights_url` and `poster_time`.
 
 It uses only the Python standard library. ExifTool, FFmpeg and FFprobe must be
 on `PATH`; the repository's `mise` configuration pins them.

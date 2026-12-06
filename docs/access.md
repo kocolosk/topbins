@@ -63,7 +63,7 @@ cover public routes, and keep `PUBLISH_TOKEN` unset in production.
 ```sh
 export TOPBINS_ACCESS_CLIENT_ID=...      # from your secret manager
 export TOPBINS_ACCESS_CLIENT_SECRET=...  # never on the command line or in a file in the repo
-mise exec -- npm run cli -- import ./exports --manifest ./match.json \
+mise exec -- uv run --directory publisher topbins import ./exports \
   --endpoint https://photos.kocolosk.net
 ```
 

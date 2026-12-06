@@ -9,11 +9,11 @@
   },
   "scripts": {
     "dev": "wrangler dev --local --ip 127.0.0.1",
-    "demo": "node cli/demo.ts",
+    "demo": "node scripts/demo.ts",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "types:generate": "wrangler types",
     "types:check": "wrangler types --check",
-    "typecheck": "tsc -p tsconfig.json && tsc -p cli/tsconfig.json && tsc -p e2e/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p scripts/tsconfig.json && tsc -p e2e/tsconfig.json",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
@@ -21,8 +21,7 @@
     "test:browser": "playwright test",
     "test:browser:install": "playwright install chromium firefox webkit",
     "build": "wrangler deploy --dry-run --outdir dist",
-    "doctor": "node cli/main.ts doctor",
-    "cli": "node cli/main.ts",
+    "doctor": "uv run --locked --quiet --directory publisher topbins doctor",
     "check": "npm run types:check && npm run typecheck && npm run lint && npm run format:check && npm test && npm run build"
   },
   "devDependencies": {

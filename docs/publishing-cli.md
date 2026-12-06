@@ -18,8 +18,11 @@ for username `publisher` and the token as the password. No Cloudflare credential
 is needed and an unset token fails closed.
 
 ```sh
-mise exec -- npm run cli -- import ./exports --manifest ./match.json --endpoint http://127.0.0.1:8787
+mise exec -- uv run --directory publisher topbins import ./exports --endpoint http://127.0.0.1:8787
 ```
+
+`topbins` is the Python CLI in [`publisher/`](../publisher/README.md);
+`topbins import --help` lists the options.
 
 The endpoint is mandatory: an HTTP loopback origin, or an HTTPS origin using a
 Cloudflare Access service token ([access.md](access.md)). The command
@@ -28,32 +31,44 @@ album's publication state; omission of `--publish` never implicitly unpublishes.
 Visibility is explicitly provided in the manifest. The response provides
 relative preview and album URLs; open them on the specified local origin.
 
-`./exports` and `./match.json` are example inputs, not repository fixtures.
-Create the export folder, export your JPEG/MP4 files into it, and write the
-manifest below before running the import command. A missing folder now reports
+`./exports` is an example input, not a repository fixture. Create the export
+folder, export your JPEG/MP4 files into it, and write the manifest below as
+`exports/match.toml` before running the import command. Pass
+`--manifest <path>` to keep the manifest somewhere else. A missing folder now reports
 that directly rather than suggesting a stale lock.
 
 Example manifest (all data below is synthetic):
 
-```json
-{
-  "id": "match-2024-04-01",
-  "team": { "id": "example-team", "title": "Example team" },
-  "season": { "id": "spring-2024", "title": "Spring 2024" },
-  "title": "Example match",
-  "date": "2024-04-01",
-  "visibility": "unlisted",
-  "defaults": { "credit": "Example photographer" },
-  "cover": "photo.jpg",
-  "files": [{ "file": "photo.jpg" }]
-}
+```toml
+id = "match-2024-04-01"
+title = "Example match"
+date = 2024-04-01
+visibility = "unlisted"
+cover = "photo.jpg"
+
+[team]
+id = "example-team"
+title = "Example team"
+
+[season]
+id = "spring-2024"
+title = "Spring 2024"
+
+[defaults]
+credit = "Example photographer"
+
+[[files]]
+file = "photo.jpg"
 ```
 
-IDs are lowercase slugs. `defaults` may also specify `copyright`, `usageTerms`,
-and an HTTP(S) `rightsUrl`; embedded rights take precedence. No permission is
-inferred. `files` is optional; without it all folder entries other than the
-manifest and state file must be JPEGs or MP4s. Explicit `files` selects a subset and may
-provide a UUID `id` for each photo. Files must be direct regular files, not
+IDs are lowercase slugs. `date` may be a bare TOML date or a quoted
+`"YYYY-MM-DD"` string, but not a date with a time. `defaults` may also specify
+`copyright`, `usage_terms`, and an HTTP(S) `rights_url`; embedded rights take
+precedence. No permission is inferred. Unknown keys are errors, so a misspelled
+key fails instead of being ignored. `[[files]]` is optional; without it all
+folder entries other than the manifest and state file must be JPEGs or MP4s.
+Explicit `[[files]]` entries select a subset and may provide a UUID `id` for
+each photo. Files must be direct regular files, not
 symlinks. Other unsupported files are errors, not silently skipped.
 
 ## Short videos
@@ -69,11 +84,13 @@ The importer stream-copies video/audio, strips metadata and extra data tracks,
 prepares fast start, and verifies required playback properties. A single poster
 frame is encoded locally. Example selection:
 
-```json
-{ "file": "9O0A3024.mp4", "posterTime": 1.5 }
+```toml
+[[files]]
+file = "9O0A3024.mp4"
+poster_time = 1.5
 ```
 
-Alternatively set `"poster": "cover.jpg"` to use a supplied JPEG from the same
+Alternatively set `poster = "cover.jpg"` to use a supplied JPEG from the same
 folder. Poster files must be regular, non-symlink JPEGs and follow the approved
 color-profile/provenance policy. The timestamp must be within the clip.
 Posters use Cloudflare image presets, not hosted Images storage.
@@ -145,7 +162,8 @@ verified; this is a disclosure aid, not proof. A warning names each file whose
 credentials were removed. Videos with JUMBF content are still refused.
 
 ICC profiles can themselves contain identifying text. The importer preserves
-only byte-for-byte approved profiles from `cli/color-profiles.ts`, verified by
+only byte-for-byte approved profiles from
+`publisher/src/topbins/color_profiles.py`, verified by
 SHA-256; unknown profiles stop before any upload. Approved profiles are the
 public CC0 compact sRGB profile and the HP "sRGB IEC61966-2.1" profile that the
 publisher's Lightroom exports embed (its tags were reviewed; see the comment in
