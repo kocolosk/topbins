@@ -21,7 +21,7 @@ mise="$tools/mise/bin/mise"
 export CI=true WRANGLER_SEND_METRICS=false
 . ./scripts/cloudflare-env.sh
 "$mise" trust mise.toml
-"$mise" install --locked node conda:ffmpeg conda:exiftool
+"$mise" install --locked node conda:ffmpeg conda:exiftool python uv
 "$mise" run setup
 "$mise" exec -- npm run doctor
 "$mise" run check

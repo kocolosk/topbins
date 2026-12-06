@@ -2,7 +2,7 @@
 
 - Read `SPEC.md` first. It is the product/architecture baseline; `README.md`
   describes the current scaffold and exact development commands.
-- Use `mise install --locked node conda:ffmpeg conda:exiftool`,
+- Use `mise install --locked node conda:ffmpeg conda:exiftool python uv`,
   `mise run setup`, `mise run check`, and
   `mise exec -- npm run doctor`. Do not depend on ambient Homebrew media tools.
 - `wrangler.jsonc` is local-safe. Do not enable remote bindings, provision

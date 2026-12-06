@@ -11,9 +11,14 @@ wrangler.remote.jsonc
 examples/
 /exports/
 /match.json
+/match.toml
 .DS_Store
 .topbins-state.json
 .topbins-state.json.lock
 .topbins-state.json.*.tmp
 test-results/
 playwright-report/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/

@@ -19,7 +19,7 @@ From the repository root:
 
 ```sh
 mise trust
-mise install --locked node conda:ffmpeg conda:exiftool
+mise install --locked node conda:ffmpeg conda:exiftool python uv
 mise run setup
 mise exec -- npm run doctor
 mise run check
@@ -81,7 +81,9 @@ Do not rely on a globally installed Wrangler or media tool.
 | `mise exec -- npm run build` | Wrangler bundle/static-assets dry run; **does not deploy** |
 | `mise exec -- npm run doctor` | Execute ExifTool, FFmpeg and FFprobe version probes |
 | `mise exec -- npm run cli -- --help` | Publisher CLI usage |
-| `mise run check` | Generated types, typechecking, lint, format, tests, dry-run build |
+| `mise run check` | Generated types, typechecking, lint, format, tests, dry-run build, plus `check:publisher` |
+| `mise run check:publisher` | Python publisher only: ruff lint/format, `ty` type check, pytest |
+| `mise exec -- uv run --directory publisher topbins --help` | Python publisher CLI (replacing `cli/`; see [publisher/README.md](publisher/README.md)) |
 
 `doctor` exits nonzero for missing, broken or timed-out tools with a mise recovery
 instruction. It is a tool-execution check, not a media compatibility or
@@ -151,6 +153,9 @@ accepts loopback HTTP, or HTTPS with a Cloudflare Access service token (see
   downloads work without JavaScript; the viewer adds modal, touch, keyboard, and
   individual-link behavior. Clips use native controls and never load in the grid.
   No additional frontend framework or build tool.
+- `publisher/`: the Python 3.15 publishing CLI (standard library only), being
+  ported from `cli/` with identical API requests and state files. It reads TOML
+  manifests. See [publisher/README.md](publisher/README.md).
 - `cli/`: Node 24 native TypeScript entry point, isolated from Worker types.
   ExifTool sanitizes temporary copies without modifying source exports.
   FFprobe validates video, FFmpeg stream-copies MP4s for fast start and extracts
