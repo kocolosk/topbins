@@ -10,7 +10,6 @@ coverage/
 wrangler.remote.jsonc
 examples/
 /exports/
-/match.json
 /match.toml
 .DS_Store
 .topbins-state.json

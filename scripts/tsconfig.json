@@ -13,14 +13,5 @@
     "erasableSyntaxOnly": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": [
-    "*.ts",
-    "../scripts/*.ts",
-    "../test/cli.test.ts",
-    "../test/credentials.test.ts",
-    "../test/preview.test.ts",
-    "../test/provenance.test.ts",
-    "../test/video.test.ts",
-    "../vitest.config.ts"
-  ]
+  "include": ["*.ts", "../test/preview.test.ts", "../vitest.config.ts"]
 }

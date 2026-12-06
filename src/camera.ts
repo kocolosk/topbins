@@ -1,5 +1,5 @@
 // Public camera details. The importer records a fixed set of EXIF fields in
-// private metadata (see cli/provenance.ts); only those, validated and
+// private metadata (see publisher/src/topbins/provenance.py); only those, validated and
 // formatted here, ever reach a response. Unknown keys, wrong types and
 // oversized or control-character strings are dropped, never passed through.
 

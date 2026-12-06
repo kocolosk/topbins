@@ -25,13 +25,9 @@ export default defineConfig({
       },
       {
         test: {
-          name: "cli",
+          name: "node",
           environment: "node",
           include: [
-            "test/cli.test.ts",
-            "test/credentials.test.ts",
-            "test/provenance.test.ts",
-            "test/video.test.ts",
             "test/pages.test.ts",
             "test/camera.test.ts",
             "test/preview.test.ts",
