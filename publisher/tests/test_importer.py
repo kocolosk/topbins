@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -114,7 +115,13 @@ def test_imports_a_synthetic_jpeg_without_changing_pixels_or_exposing_keywords(
     args = ["import", str(tmp_path), "--endpoint", server.url]
 
     assert run(*args, "--publish") == 0
-    assert "previewUrl: /preview/test" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "previewUrl: /preview/test" in out
+    assert "Preparing 1 of 1: photo.jpg\n" in out
+    assert re.search(
+        r"^Uploading 1 of 1: photo\.jpg \.\.\. \d+ kB uploaded$", out, re.M
+    )
+    assert "Uploaded 1 of 1 assets" in out
     assert state_before_request[0] is True
     assert len(server.find("HEAD", "/assets/")) == 2
     assert source.read_bytes() == original
@@ -146,6 +153,9 @@ def test_imports_a_synthetic_jpeg_without_changing_pixels_or_exposing_keywords(
     # An unchanged repeat import uploads nothing and keeps identity and state.
     server.requests.clear()
     assert run(*args) == 0
+    out = capsys.readouterr().out
+    assert "Uploading 1 of 1: photo.jpg ... already on the server\n" in out
+    assert "Uploaded 0 of 1 assets (0 kB); 1 already on the server." in out
     assert server.find("PUT", "/assets/") == []
     [repeat] = server.find("PUT", "/albums/")
     assert repeat.json()["media"][0]["id"] == media_id
@@ -189,7 +199,10 @@ def test_imports_a_synthetic_jpeg_without_changing_pixels_or_exposing_keywords(
 
 
 def test_imports_a_video_with_its_poster_and_playback_headers(
-    tmp_path: Path, server: StubServer, token: str
+    tmp_path: Path,
+    server: StubServer,
+    token: str,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     tool(
         "ffmpeg", "-v", "error",
@@ -209,6 +222,11 @@ def test_imports_a_video_with_its_poster_and_playback_headers(
         ["import", str(tmp_path), "--manifest", str(manifest), "--endpoint", server.url]
     )
     assert status == 0
+    out = capsys.readouterr().out
+    assert re.search(
+        r"^Uploading 1 of 1: clip\.mp4 \(poster\) \.\.\. \d+ kB uploaded$", out, re.M
+    )
+    assert re.search(r"^Uploading 1 of 1: clip\.mp4 \.\.\. \d+ kB uploaded$", out, re.M)
     poster, clip = server.find("PUT", "/assets/")
     assert poster.headers["Content-Type"] == "image/jpeg"
     assert clip.path.endswith("?type=video%2Fmp4")

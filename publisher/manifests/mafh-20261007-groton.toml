@@ -1,0 +1,12 @@
+id = "mafh-20261007-groton"
+title = "Milton @ Groton"
+date = 2026-10-07
+visibility = "unlisted"
+
+[team]
+id = "mafh"
+title = "Milton Academy Field Hockey"
+
+[season]
+id = "2026"
+title = "Fall 2026"
