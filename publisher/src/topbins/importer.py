@@ -195,6 +195,8 @@ def _integer(value: object) -> int | None:
 class _Asset:
     sha256: str
     path: Path
+    name: str  # source filename, for progress output only
+    part: str | None = None  # "poster" for a video's poster frame
     type: str | None = None
     headers: dict[str, str] = field(default_factory=dict)
 
@@ -380,6 +382,7 @@ def _perform_import(
         media: list[dict[str, Any]] = []
         assets: list[_Asset] = []
         for index, name in enumerate(names):
+            print(f"Preparing {index + 1} of {len(names)}: {name}", flush=True)
             data = _read_source(folder / name)
             if _sha256(data) != source_hashes[name]:
                 raise PublishError(f"{name}: source changed during import")
@@ -452,13 +455,14 @@ def _prepare_video(
     )
     poster_sha256 = _sha256(prepared.poster_bytes)
     sha256 = _sha256(output.read_bytes())
-    assets.append(_Asset(poster_sha256, poster))
+    assets.append(_Asset(poster_sha256, poster, name, "poster"))
     assets.append(
         _Asset(
             sha256,
             output,
-            "video/mp4",
-            {
+            name,
+            type="video/mp4",
+            headers={
                 "X-Video-Width": str(prepared.width),
                 "X-Video-Height": str(prepared.height),
                 "X-Video-Duration": format_number(prepared.duration),
@@ -593,7 +597,7 @@ def _prepare_photo(
     if _color_profile(output) != original_profile:
         raise PublishError(f"{name}: ICC profile bytes were not preserved")
     sha256 = _sha256(sanitized)
-    assets.append(_Asset(sha256, output))
+    assets.append(_Asset(sha256, output, name))
     rotated = orientation >= 5
     return {
         "sha256": sha256,
@@ -661,25 +665,31 @@ def _publish(
             publication_state = saved
     elif existing.status != 404:
         raise PublishError(f"Album check failed (HTTP {existing.status})")
-    for index, asset in enumerate(assets, start=1):
-        print(f"Staging asset {index} of {len(assets)}", flush=True)
-        url = f"{origin}/api/publisher/assets/{asset.sha256}"
-        if asset.type:
-            url += "?" + urlencode({"type": asset.type})
-        head = request(url, credentials, "HEAD")
-        if head.status == 404:
-            upload = request(
-                url,
-                credentials,
-                "PUT",
-                asset.path.read_bytes(),
-                asset.type or "image/jpeg",
-                asset.headers,
-            )
-            if not upload.ok:
-                raise PublishError(f"Asset upload failed (HTTP {upload.status})")
-        elif not head.ok:
-            raise PublishError(f"Asset check failed (HTTP {head.status})")
+    names = list(dict.fromkeys(asset.name for asset in assets))
+    uploaded = skipped = uploaded_bytes = 0
+    for asset in assets:
+        label = asset.name + (f" ({asset.part})" if asset.part else "")
+        position = f"{names.index(asset.name) + 1} of {len(names)}"
+        # Finish the line once the request completes, so a slow upload shows
+        # which file it is working on.
+        print(f"Uploading {position}: {label} ... ", end="", flush=True)
+        try:
+            size = _stage(origin, credentials, asset)
+        except BaseException:
+            print(flush=True)
+            raise
+        if size is None:
+            skipped += 1
+            print("already on the server", flush=True)
+        else:
+            uploaded += 1
+            uploaded_bytes += size
+            print(f"{_size(size)} uploaded", flush=True)
+    print(
+        f"Uploaded {uploaded} of {len(assets)} assets ({_size(uploaded_bytes)}); "
+        f"{skipped} already on the server. Updating album {manifest.id}.",
+        flush=True,
+    )
     album: dict[str, Any] = {
         "team": {"id": manifest.team.id, "title": manifest.team.title},
         "season": {"id": manifest.season.id, "title": manifest.season.title},
@@ -701,6 +711,32 @@ def _publish(
     if not response.ok:
         raise PublishError(f"Album update failed (HTTP {response.status})")
     return response.body
+
+
+def _stage(origin: str, credentials: Credentials, asset: _Asset) -> int | None:
+    """Upload an asset unless the server has it. Returns bytes sent, or None."""
+    url = f"{origin}/api/publisher/assets/{asset.sha256}"
+    if asset.type:
+        url += "?" + urlencode({"type": asset.type})
+    head = request(url, credentials, "HEAD")
+    if head.ok:
+        return None
+    if head.status != 404:
+        raise PublishError(f"Asset check failed (HTTP {head.status})")
+    data = asset.path.read_bytes()
+    upload = request(
+        url, credentials, "PUT", data, asset.type or "image/jpeg", asset.headers
+    )
+    if not upload.ok:
+        raise PublishError(f"Asset upload failed (HTTP {upload.status})")
+    return len(data)
+
+
+def _size(count: int) -> str:
+    """Decimal units, matching the documented upload limits."""
+    if count < 1_000_000:
+        return f"{count / 1000:.0f} kB"
+    return f"{count / 1_000_000:.1f} MB"
 
 
 def _report(body: bytes, credentials: Credentials) -> None:

@@ -41,3 +41,6 @@ run = [
 [tasks."test:browser"]
 description = "Run Playwright browser tests against the synthetic local demo (not part of check)"
 run = "npm run test:browser"
+
+[settings]
+python.uv_venv_auto = "source"
