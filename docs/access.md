@@ -44,10 +44,9 @@ Both values are identifiers, not secrets. They belong in the ignored
 | Worker vars | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` in the ignored `wrangler.remote.jsonc` |
 | Production D1 | migrations 0002–0004 applied to `topbins-db` (no product data existed) |
 
-The service token's Client ID/Secret were stored outside the repository at
-`~/.config/topbins/access.env` (mode 600). The secret was displayed once during
-setup in the agent session transcript; **rotate the token** if that transcript is
-retained or shared. Existing apps and policies in the account were not modified,
+The service token's Client ID/Secret now live in the ignored `mise.local.toml`
+(see [CLI](#cli)); they were first stored at `~/.config/topbins/access.env`.
+Existing apps and policies in the account were not modified,
 and the shared "Allow Me" policy is deliberately not reused.
 
 Verified against production after deployment: public routes (`/`, `/api/health`,
@@ -58,14 +57,47 @@ and passes its JWT verification; `workers.dev` returns 404. No media was publish
 If the application must be rebuilt: keep exactly those three destinations, never
 cover public routes, and keep `PUBLISH_TOKEN` unset in production.
 
+### Rotation record — 2026-12-07
+
+`mise.local.toml` was committed by mistake to this public repository in #41.
+GitHub secret scanning reported it and Cloudflare disabled the service token
+within a minute; publisher requests then redirected to the Access login. The
+secret was rotated (version 3; a leaked secret is discarded immediately), the
+token re-enabled, and the files removed from `main` by rewriting that commit.
+#42 added the ignore rules. The original commit remains reachable through
+PR #41 on GitHub, but its secret no longer works. Verified after rotation: a
+publisher request with the token reaches the Worker (404 for a missing album);
+without it, Access redirects (302).
+
 ## CLI
 
+Keep the service token in `mise.local.toml` at the repository root. mise loads
+it into the environment of `mise exec` and of an activated shell inside this
+checkout only, and Git ignores it (along with `mise.*.local.toml` and the
+`/manifests/` and `/publisher/manifests/` folders for real match manifests):
+
+```toml
+# mise.local.toml: never commit; this repository is public
+[env]
+TOPBINS_ACCESS_CLIENT_ID = "<client id>.access"
+TOPBINS_ACCESS_CLIENT_SECRET = "<client secret>"
+```
+
 ```sh
-export TOPBINS_ACCESS_CLIENT_ID=...      # from your secret manager
-export TOPBINS_ACCESS_CLIENT_SECRET=...  # never on the command line or in a file in the repo
+chmod 600 mise.local.toml
+git check-ignore -v mise.local.toml   # must name the .gitignore rule
 mise exec -- uv run --directory publisher topbins import ./exports \
   --endpoint https://photos.kocolosk.net
 ```
+
+Paste the secret into the file from the Zero Trust dashboard; do not put it on a
+command line or in shell history. Stage commits by explicit path rather than
+`git add -A`, and check the staged list before pushing. If the secret is ever
+committed or shared, rotate it (Access → Service credentials → Rotate) before
+re-enabling the token. If the CLI is later installed globally
+(`uv tool install ./publisher`), move the credentials to a file outside the
+repository, such as `~/.config/topbins/access.env` (mode 600), since the
+`mise.local.toml` environment applies only inside this checkout.
 
 `https://` endpoints send only the service-token headers, never the shared token.
 Plain `http://` is accepted only for loopback and uses `TOPBINS_PUBLISH_TOKEN`.
