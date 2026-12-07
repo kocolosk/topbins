@@ -31,7 +31,9 @@ The manifest defaults to `match.toml` inside the export folder; pass
 `--replace` to replace media whose source changed. Credentials come only from
 the environment: `TOPBINS_PUBLISH_TOKEN` for loopback HTTP, or
 `TOPBINS_ACCESS_CLIENT_ID` and `TOPBINS_ACCESS_CLIENT_SECRET` (a Cloudflare
-Access service token) for HTTPS.
+Access service token) for HTTPS. Keep those in the ignored `mise.local.toml` at
+the repository root; see [Access](../docs/access.md#cli). Real match manifests
+can live in the ignored `publisher/manifests/` folder.
 
 ## Manifest
 
