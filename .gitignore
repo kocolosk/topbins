@@ -21,3 +21,11 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+
+# Machine-local mise config (may hold Access service-token credentials) and
+# real match manifests: never commit either to this public repository.
+mise.local.toml
+mise.*.local.toml
+.mise.local.toml
+/manifests/
+/publisher/manifests/
